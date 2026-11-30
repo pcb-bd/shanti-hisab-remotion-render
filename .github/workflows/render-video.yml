@@ -1,0 +1,96 @@
+name: Render Shanti Hisab Promo
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    name: Render 1080x1920 MP4
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install system fonts and unzip
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip ffmpeg fonts-noto-core fonts-noto-extra
+          fc-cache -f
+
+      - name: Extract Remotion project
+        run: |
+          test -f Shanti_Hisab_Remotion_Codespaces.zip
+          unzip -o Shanti_Hisab_Remotion_Codespaces.zip -d .
+          test -f Shanti_Hisab_Remotion_Codespaces/package.json
+          test -f Shanti_Hisab_Remotion_Codespaces/src/index.jsx
+
+      - name: Check required image assets
+        working-directory: Shanti_Hisab_Remotion_Codespaces
+        shell: bash
+        run: |
+          missing=()
+          for file in \
+            public/assets/logo.png \
+            public/assets/screen_dashboard.png \
+            public/assets/screen_khata.png \
+            public/assets/screen_inventory.png
+          do
+            if [ ! -f "$file" ]; then
+              missing+=("$file")
+            fi
+          done
+
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Required image files are missing. Upload these files to the repository at the exact paths shown below:"
+            printf '%s\n' "${missing[@]}"
+            exit 1
+          fi
+
+      - name: Disable optional audio when files are not provided
+        working-directory: Shanti_Hisab_Remotion_Codespaces
+        run: |
+          node -e "
+          const fs = require('fs');
+          const path = 'config.json';
+          const config = JSON.parse(fs.readFileSync(path, 'utf8'));
+          for (const key of ['music', 'voiceover']) {
+            const file = config[key];
+            if (file && !fs.existsSync('public/assets/' + file)) {
+              console.log('Optional audio not found; disabling: ' + file);
+              config[key] = '';
+            }
+          }
+          fs.writeFileSync(path, JSON.stringify(config, null, 2) + '\\n');
+          "
+
+      - name: Install Node dependencies
+        working-directory: Shanti_Hisab_Remotion_Codespaces
+        run: npm install
+
+      - name: Ensure Remotion browser
+        working-directory: Shanti_Hisab_Remotion_Codespaces
+        run: npx remotion browser ensure
+
+      - name: Render MP4
+        working-directory: Shanti_Hisab_Remotion_Codespaces
+        run: npm run render
+
+      - name: Upload rendered MP4
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Shanti-Hisab-Promo-MP4
+          path: Shanti_Hisab_Remotion_Codespaces/out/shanti-hisab-portrait-1080x1920.mp4
+          if-no-files-found: error
+          retention-days: 7
+          
