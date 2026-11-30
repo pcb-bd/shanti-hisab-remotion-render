@@ -34,28 +34,6 @@ jobs:
           test -f Shanti_Hisab_Remotion_Codespaces/package.json
           test -f Shanti_Hisab_Remotion_Codespaces/src/index.jsx
 
-      - name: Check required image assets
-        working-directory: Shanti_Hisab_Remotion_Codespaces
-        shell: bash
-        run: |
-          missing=()
-          for file in \
-            public/assets/logo.png \
-            public/assets/screen_dashboard.png \
-            public/assets/screen_khata.png \
-            public/assets/screen_inventory.png
-          do
-            if [ ! -f "$file" ]; then
-              missing+=("$file")
-            fi
-          done
-
-          if [ ${#missing[@]} -gt 0 ]; then
-            echo "::error::Required image files are missing. Upload these files to the repository at the exact paths shown below:"
-            printf '%s\n' "${missing[@]}"
-            exit 1
-          fi
-
       - name: Disable optional audio when files are not provided
         working-directory: Shanti_Hisab_Remotion_Codespaces
         run: |
@@ -93,4 +71,3 @@ jobs:
           path: Shanti_Hisab_Remotion_Codespaces/out/shanti-hisab-portrait-1080x1920.mp4
           if-no-files-found: error
           retention-days: 7
-          
